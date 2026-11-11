@@ -1,0 +1,57 @@
+require('dotenv').config();
+const { Client, GatewayIntentBits: G, Partials, Events } = require('discord.js');
+const { handlers, canUse, resolveCommand, buildCommands } = require('./commands');
+const T = require('./tickets');
+const { handleMessage, startVoiceLoop } = require('./leveling');
+const { handlePrefix } = require('./prefix');
+const startDashboard = require('./dashboard');
+const { EPH } = require('./utils');
+
+const client = new Client({
+  intents: [G.Guilds, G.GuildMembers, G.GuildMessages, G.MessageContent, G.GuildVoiceStates],
+  partials: [Partials.Channel],
+});
+
+// يسجّل أوامر السلاش + الاختصارات (تُستدعى أيضاً من الداشبورد بعد الحفظ)
+client.registerGuild = async guild => {
+  try { await guild.commands.set(buildCommands(guild.id)); } catch (e) { console.error('register', guild.id, e.message); }
+};
+
+client.once(Events.ClientReady, async () => {
+  console.log(`✅ ${client.user.tag} جاهز`);
+  for (const g of client.guilds.cache.values()) await client.registerGuild(g);
+  startVoiceLoop(client);
+});
+client.on(Events.GuildCreate, g => client.registerGuild(g));
+client.on(Events.MessageCreate, m => { handleMessage(m); handlePrefix(m); });
+
+client.on(Events.InteractionCreate, async i => {
+  try {
+    if (i.isChatInputCommand()) {
+      const name = resolveCommand(i.guildId, i.commandName);
+      if (!name || !handlers[name]) return;
+      if (!canUse(i.member, name)) return await i.reply({ content: '❌ ما عندك صلاحية لهذا الأمر.', ...EPH });
+      return await handlers[name](i);
+    }
+    if (i.isStringSelectMenu() && i.customId === 'ticket_open') return await T.openTicket(i);
+    if (i.isButton()) {
+      if (i.customId === 'claim_ticket') return await T.claim(i);
+      if (i.customId === 'close_ticket') return await T.closeModal(i);
+      if (i.customId.startsWith('rate_')) return await T.rate(i);
+    }
+    if (i.isModalSubmit() && i.customId === 'close_modal') return await T.closeTicket(i);
+  } catch (e) {
+    console.error(e);
+    const m = { content: '❌ صار خطأ غير متوقع.', ...EPH };
+    (i.replied || i.deferred ? i.followUp(m) : i.reply(m)).catch(() => {});
+  }
+});
+
+process.on('unhandledRejection', e => console.error('unhandledRejection:', e));
+client.on(Events.Error, e => console.error('client error:', e));
+
+// الداشبورد يشتغل أولاً عشان Render يلقى البورت حتى لو الاتصال بديسكورد تأخر
+startDashboard(client);
+
+if (!process.env.TOKEN) console.error('❌ متغير TOKEN غير موجود في Environment');
+client.login(process.env.TOKEN).catch(e => console.error('❌ فشل تسجيل الدخول:', e.message));
