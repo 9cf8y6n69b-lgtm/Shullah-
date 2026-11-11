@@ -14,13 +14,22 @@ const client = new Client({
 
 // يسجّل أوامر السلاش + الاختصارات (تُستدعى أيضاً من الداشبورد بعد الحفظ)
 client.registerGuild = async guild => {
-  try { await guild.commands.set(buildCommands(guild.id)); } catch (e) { console.error('register', guild.id, e.message); }
+  try {
+    const cmds = buildCommands(guild.id);
+    await guild.commands.set(cmds);
+    console.log(`✅ تم تحميل ${cmds.length} أمر في سيرفر: ${guild.name}`);
+    return true;
+  } catch (e) {
+    console.error(`❌ فشل تحميل الأوامر في ${guild.name}: ${e.message}`);
+    return false;
+  }
 };
 
 client.once(Events.ClientReady, async () => {
-  console.log(`✅ ${client.user.tag} جاهز`);
+  console.log(`✅ البوت اشتغل: ${client.user.tag} | عدد السيرفرات: ${client.guilds.cache.size}`);
   for (const g of client.guilds.cache.values()) await client.registerGuild(g);
   startVoiceLoop(client);
+  console.log('🚀 كل شي جاهز');
 });
 client.on(Events.GuildCreate, g => client.registerGuild(g));
 client.on(Events.MessageCreate, m => { handleMessage(m); handlePrefix(m); });
@@ -54,4 +63,7 @@ client.on(Events.Error, e => console.error('client error:', e));
 startDashboard(client);
 
 if (!process.env.TOKEN) console.error('❌ متغير TOKEN غير موجود في Environment');
-client.login(process.env.TOKEN).catch(e => console.error('❌ فشل تسجيل الدخول:', e.message));
+console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
+const waiting = setTimeout(() => console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من TOKEN ومن تفعيل الـ Intents.'), 30000);
+client.once(Events.ClientReady, () => clearTimeout(waiting));
+client.login(process.env.TOKEN).catch(e => { clearTimeout(waiting); console.error('❌ فشل تسجيل الدخول:', e.message); });
