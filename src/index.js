@@ -8,11 +8,17 @@ const startDashboard = require('./dashboard');
 const { EPH } = require('./utils');
 
 const client = new Client({
-  intents: [G.Guilds, G.GuildMembers, G.GuildMessages, G.MessageContent, G.GuildVoiceStates],
+  intents: [
+    G.Guilds,
+    G.GuildMembers,
+    G.GuildMessages,
+    G.MessageContent,
+    G.GuildVoiceStates
+  ],
   partials: [Partials.Channel],
 });
 
-// يسجّل أوامر السلاش + الاختصارات (تُستدعى أيضاً من الداشبورد بعد الحفظ)
+// يسجّل أوامر السلاش + الاختصارات
 client.registerGuild = async guild => {
   try {
     const cmds = buildCommands(guild.id);
@@ -31,6 +37,7 @@ client.once(Events.ClientReady, async () => {
   startVoiceLoop(client);
   console.log('🚀 كل شي جاهز');
 });
+
 client.on(Events.GuildCreate, g => client.registerGuild(g));
 client.on(Events.MessageCreate, m => { handleMessage(m); handlePrefix(m); });
 
@@ -59,11 +66,25 @@ client.on(Events.InteractionCreate, async i => {
 process.on('unhandledRejection', e => console.error('unhandledRejection:', e));
 client.on(Events.Error, e => console.error('client error:', e));
 
-// الداشبورد يشتغل أولاً عشان Render يلقى البورت حتى لو الاتصال بديسكورد تأخر
+// تشغيل الداشبورد أولاً عشان رندر يلقى البورت
 startDashboard(client);
 
-if (!process.env.TOKEN) console.error('❌ متغير TOKEN غير موجود في Environment');
-console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
-const waiting = setTimeout(() => console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من TOKEN ومن تفعيل الـ Intents.'), 30000);
-client.once(Events.ClientReady, () => clearTimeout(waiting));
-client.login(process.env.TOKEN).catch(e => { clearTimeout(waiting); console.error('❌ فشل تسجيل الدخول:', e.message); });
+// التحقق من التوكن وتسجيل الدخول بشكل آمن
+if (!process.env.TOKEN) {
+  console.error('❌ متغير TOKEN غير موجود في Environment في رندر');
+} else {
+  console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
+  
+  const waiting = setTimeout(() => {
+    console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من صحة TOKEN ومن تفعيل الـ Intents في بوابة المطورين.');
+  }, 30000);
+
+  client.once(Events.ClientReady, () => {
+    clearTimeout(waiting);
+  });
+
+  client.login(process.env.TOKEN).catch(e => {
+    clearTimeout(waiting);
+    console.error('❌ فشل تسجيل الدخول:', e.message);
+  });
+}
