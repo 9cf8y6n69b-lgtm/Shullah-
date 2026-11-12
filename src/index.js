@@ -69,22 +69,18 @@ client.on(Events.Error, e => console.error('client error:', e));
 // تشغيل الداشبورد أولاً عشان رندر يلقى البورت
 startDashboard(client);
 
-// التحقق من التوكن وتسجيل الدخول بشكل آمن
-if (!process.env.TOKEN) {
-  console.error('❌ متغير TOKEN غير موجود في Environment في رندر');
-} else {
-  console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
-  
-  const waiting = setTimeout(() => {
-    console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من صحة TOKEN ومن تفعيل الـ Intents في بوابة المطورين.');
-  }, 30000);
+// تسجيل الدخول مباشرة بالتوكن
+console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
 
-  client.once(Events.ClientReady, () => {
-    clearTimeout(waiting);
-  });
+const waiting = setTimeout(() => {
+  console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من تفعيل الـ Intents في بوابة المطورين.');
+}, 30000);
 
-  client.login(process.env.TOKEN).catch(e => {
-    clearTimeout(waiting);
-    console.error('❌ فشل تسجيل الدخول:', e.message);
-  });
-}
+client.once(Events.ClientReady, () => {
+  clearTimeout(waiting);
+});
+
+client.login("MTU3MDIyNjU5NjczNTA5MDcwOA.G6PK1R.SUiJ2owxnMPcVs82qJv1I2ijEz5hr3LBPSoCHY").catch(e => {
+  clearTimeout(waiting);
+  console.error('❌ فشل تسجيل الدخول:', e.message);
+});
