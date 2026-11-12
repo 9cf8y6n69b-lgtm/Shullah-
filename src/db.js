@@ -1,4 +1,10 @@
-const { DatabaseSync } = require('node:sqlite'); // مدمجة في Node 22.13+ (ما تحتاج بناء)
+let DatabaseSync;
+try { ({ DatabaseSync } = require('node:sqlite')); } // مدمجة في Node 22.13+ (ما تحتاج بناء)
+catch {
+  console.error(`❌ نسخة Node الحالية (${process.version}) قديمة. غيّر NODE_VERSION في Render إلى 22 ثم Clear build cache & deploy.`);
+  process.exit(1);
+}
+console.log(`ℹ️ Node ${process.version}`);
 const db = new DatabaseSync(process.env.DB_PATH || 'data.db');
 db.exec('PRAGMA journal_mode = WAL');
 db.exec(`
