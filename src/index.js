@@ -8,17 +8,11 @@ const startDashboard = require('./dashboard');
 const { EPH } = require('./utils');
 
 const client = new Client({
-  intents: [
-    G.Guilds,
-    G.GuildMembers,
-    G.GuildMessages,
-    G.MessageContent,
-    G.GuildVoiceStates
-  ],
+  intents: [G.Guilds, G.GuildMembers, G.GuildMessages, G.MessageContent, G.GuildVoiceStates],
   partials: [Partials.Channel],
 });
 
-// يسجّل أوامر السلاش + الاختصارات
+// يسجّل أوامر السلاش + الاختصارات (تُستدعى أيضاً من الداشبورد بعد الحفظ)
 client.registerGuild = async guild => {
   try {
     const cmds = buildCommands(guild.id);
@@ -37,7 +31,6 @@ client.once(Events.ClientReady, async () => {
   startVoiceLoop(client);
   console.log('🚀 كل شي جاهز');
 });
-
 client.on(Events.GuildCreate, g => client.registerGuild(g));
 client.on(Events.MessageCreate, m => { handleMessage(m); handlePrefix(m); });
 
@@ -65,22 +58,33 @@ client.on(Events.InteractionCreate, async i => {
 
 process.on('unhandledRejection', e => console.error('unhandledRejection:', e));
 client.on(Events.Error, e => console.error('client error:', e));
+client.on(Events.Warn, m => console.warn('warn:', m));
+client.on(Events.ShardError, e => console.error('❌ shard error:', e.message));
+client.on(Events.ShardDisconnect, (ev, id) => console.error(`❌ shard ${id} انقطع، الكود: ${ev.code}`));
+const dbg = m => console.log('[debug]', m);
+client.on(Events.Debug, dbg);
+client.once(Events.ClientReady, () => client.off(Events.Debug, dbg));
 
-// تشغيل الداشبورد أولاً عشان رندر يلقى البورت
+// الداشبورد يشتغل أولاً عشان Render يلقى البورت حتى لو الاتصال بديسكورد تأخر
 startDashboard(client);
 
-// تسجيل الدخول مباشرة بالتوكن
+// ننظف التوكن من المسافات وعلامات التنصيص وكلمة Bot
+const TOKEN = (process.env.TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^Bot\s+/i, '').trim();
+if (!TOKEN) console.error('❌ متغير TOKEN غير موجود في Environment');
+else console.log(`🔑 طول التوكن: ${TOKEN.length} حرف (الصحيح غالباً 70-72)`);
+
+// فحص مباشر: يبين هل التوكن صح وهل ديسكورد يقبل الاتصال من هذا السيرفر
+(async () => {
+  try {
+    const r = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: `Bot ${TOKEN}` } });
+    const t = await r.text();
+    if (r.status === 200) console.log(`🔎 فحص التوكن: ✅ صحيح (${JSON.parse(t).username})`);
+    else if (r.status === 401) console.error('🔎 فحص التوكن: ❌ التوكن غلط (401). سوّ Reset Token وانسخه من جديد.');
+    else console.error(`🔎 فحص التوكن: ⚠️ HTTP ${r.status} — غالباً ديسكورد حاجب عنوان Render مؤقتاً. ${t.slice(0, 100)}`);
+  } catch (e) { console.error('🔎 تعذر الوصول لديسكورد من السيرفر:', e.message); }
+})();
+
 console.log('⏳ جاري تسجيل دخول البوت لديسكورد...');
-
-const waiting = setTimeout(() => {
-  console.error('⚠️ مر 30 ثانية والبوت ما اتصل. تأكد من تفعيل الـ Intents في بوابة المطورين.');
-}, 30000);
-
-client.once(Events.ClientReady, () => {
-  clearTimeout(waiting);
-});
-
-client.login("MTU3MDIyNjU5NjczNTA5MDcwOA.G6PK1R.SUiJ2owxnMPcVs82qJv1I2ijEz5hr3LBPSoCHY").catch(e => {
-  clearTimeout(waiting);
-  console.error('❌ فشل تسجيل الدخول:', e.message);
-});
+const waiting = setTimeout(() => console.error('⚠️ مر 30 ثانية والبوت ما اتصل. شوف سطور [debug] و 🔎 فوق.'), 30000);
+client.once(Events.ClientReady, () => clearTimeout(waiting));
+client.login(TOKEN).catch(e => { clearTimeout(waiting); console.error('❌ فشل تسجيل الدخول:', e.message); });
