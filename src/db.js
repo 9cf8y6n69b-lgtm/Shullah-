@@ -1,6 +1,6 @@
-const Database = require('better-sqlite3');
-const db = new Database('data.db');
-db.pragma('journal_mode = WAL');
+const { DatabaseSync } = require('node:sqlite'); // مدمجة في Node 22.13+ (ما تحتاج بناء)
+const db = new DatabaseSync(process.env.DB_PATH || 'data.db');
+db.exec('PRAGMA journal_mode = WAL');
 db.exec(`
 CREATE TABLE IF NOT EXISTS settings(guild_id TEXT PRIMARY KEY, ticket_category TEXT, staff_role TEXT, senior_role TEXT, log_channel TEXT, levelup_channel TEXT);
 CREATE TABLE IF NOT EXISTS users(guild_id TEXT, user_id TEXT, chat_xp INTEGER DEFAULT 0, voice_xp INTEGER DEFAULT 0, messages INTEGER DEFAULT 0, voice_seconds INTEGER DEFAULT 0, PRIMARY KEY(guild_id,user_id));
