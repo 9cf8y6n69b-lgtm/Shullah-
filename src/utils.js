@@ -24,6 +24,21 @@ function staffLevel(points) {
   while (p >= staffNeeded(l)) { p -= staffNeeded(l); l++; }
   return { level: l, current: p, needed: staffNeeded(l) };
 }
+// يضيف اسم المستخدم جنب المنشن، لأن ديسكورد أحياناً ما يعرض المنشن داخل الإيمبد
+async function addNames(client, embed) {
+  const d = embed.data, parts = [d, ...(d.fields || [])];
+  const get = x => (x === d ? 'description' : 'value');
+  for (const x of parts) {
+    const k = get(x); if (!x[k]) continue;
+    let text = x[k];
+    for (const [tag, id] of new Map([...text.matchAll(/<@!?(\d{17,20})>/g)].map(m => [m[0], m[1]]))) {
+      const u = await client.users.fetch(id).catch(() => null);
+      if (u) text = text.replaceAll(tag, `${tag} (${u.username})`);
+    }
+    x[k] = text.slice(0, x === d ? 4096 : 1024);
+  }
+  return embed;
+}
 const pad = n => String(n).padStart(4, '0');
 
-module.exports = { staffLevel, staffNeeded, EPH, COLORS, NOMENTION, xpNeeded, levelFromXp, bar, fmtTime, medal, isSenior, isStaff, pad };
+module.exports = { addNames, staffLevel, staffNeeded, EPH, COLORS, NOMENTION, xpNeeded, levelFromXp, bar, fmtTime, medal, isSenior, isStaff, pad };

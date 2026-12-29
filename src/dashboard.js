@@ -170,7 +170,7 @@ ${staff.map((x, n) => `<tr><td>${n + 1}</td><td>${nm(x.user_id)}</td><td>${x.poi
  <label>عنوان اللوحة</label><input name="panel_title" maxlength="100" value="${esc(s.panel_title || '')}" placeholder="🎫 مركز الدعم">
  <label>الوصف</label><textarea name="panel_desc" maxlength="1500">${esc(s.panel_desc || '')}</textarea>
  <label>صورة اللوحة (رابط https اختياري)</label><input name="panel_image" value="${esc(s.panel_image || '')}" placeholder="https://...">
- <label>طريقة فتح التذكرة</label><select name="panel_style"><option value="menu" ${s.panel_style !== 'buttons' ? 'selected' : ''}>قائمة منسدلة (اختيار القسم)</option><option value="buttons" ${s.panel_style === 'buttons' ? 'selected' : ''}>أزرار (زر لكل قسم)</option></select>
+ <label>طريقة فتح التذكرة</label><select name="panel_style"><option value="menu" ${s.panel_style === 'menu' ? 'selected' : ''}>قائمة منسدلة (اختيار القسم)</option><option value="buttons" ${s.panel_style !== 'menu' ? 'selected' : ''}>أزرار (زر لكل قسم)</option></select>
  <button name="action" value="save" class="alt">حفظ</button> <button name="action" value="send">حفظ وإرسال اللوحة</button></form></section>
 <section><h2>أقسام التذاكر</h2><table>${cats.map(c => `<tr><td>${esc(c.emoji)} ${esc(c.label)}</td><td><form class="row" method="post" action="${base}/cats/${c.id}/delete"><button class="sm del">حذف</button></form></td></tr>`).join('')}</table>
  <form method="post" action="${base}/cats"><div class="two"><div><label>إيموجي</label><input name="emoji" maxlength="40" placeholder="🛠"></div><div><label>اسم القسم</label><input name="label" maxlength="80" required></div></div>
@@ -346,7 +346,7 @@ ${staff.map((x, n) => `<tr><td>${n + 1}</td><td>${nm(x.user_id)}</td><td>${x.poi
 <td><select name="role_${c.name}">${opts(L.roles, cfg.role_id)}</select></td></tr>`; }).join('');
     r.send(page('الأوامر', `<h2>⌨️ الأوامر والصلاحيات</h2>${flash(q)}
 <form method="post" action="/dashboard/${gid}/commands"><section>
-<div class="two"><div><label>بريفكس الأوامر</label><input name="prefix" maxlength="3" value="${esc(s.prefix || '!')}"></div>
+<div class="two"><div><label>بريفكس الأوامر</label><input name="prefix" maxlength="3" value="${esc(s.prefix || '-')}"></div>
 <div><small>الاختصار يشتغل كسلاش (مثال <b>/b</b>) وكبريفكس (مثال <b>!b @عضو السبب</b>). أوامر البريفكس: warn / timeout / kick / ban / clear. افصل الاختصارات بفاصلة. الأدمن يقدر يستخدم كل الأوامر دائماً.</small></div></div></section>
 <section><table><tr><th>الأمر</th><th>الافتراضي</th><th>الاختصارات</th><th>الرتبة المسموحة</th></tr>${rows}</table>
 <small>إذا حددت رتبة للأمر، فقط أصحاب هذي الرتبة (والأدمن) يقدرون يستخدمونه. وإذا تركتها «غير محدد» يرجع للصلاحية الافتراضية.</small><br>
@@ -363,7 +363,7 @@ ${staff.map((x, n) => `<tr><td>${n + 1}</td><td>${nm(x.user_id)}</td><td>${x.poi
       const role = String(q.body[`role_${c.name}`] || '');
       db.setCmd(g.id, c.name, ok.join(','), g.roles.cache.has(role) ? role : null);
     }
-    db.setSetting(g.id, 'prefix', String(q.body.prefix || '').trim().slice(0, 3) || '!');
+    db.setSetting(g.id, 'prefix', String(q.body.prefix || '').trim().slice(0, 3) || '-');
     await client.registerGuild(g);
     back(r, `/dashboard/${g.id}/commands`, rejected.length ? `✅ تم الحفظ. اختصارات مرفوضة (مكررة أو غير صالحة): ${rejected.join('، ')}` : '✅ تم الحفظ وتحديث أوامر السلاش.');
   });

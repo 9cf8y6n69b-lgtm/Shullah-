@@ -15,6 +15,7 @@ const protect = require('./protect');
 const tempvoice = require('./tempvoice');
 const games = require('./games');
 const staffcard = require('./staffcard');
+const { startBackupLoop } = require('./backup');
 const { EPH } = require('./utils');
 
 const client = new Client({
@@ -46,6 +47,7 @@ client.once(Events.ClientReady, async () => {
   await ensureEmojis(client);
   startVoiceLoop(client);
   moderation.startLoops(client);
+  startBackupLoop(client);
   console.log('🚀 كل شي جاهز');
 });
 client.on(Events.GuildCreate, g => client.registerGuild(g));

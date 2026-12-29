@@ -76,11 +76,12 @@ function addClosed(g, u) {
 const getTicketByChannel = c => db.prepare('SELECT * FROM tickets WHERE channel_id=?').get(c);
 const getTicket = id => db.prepare('SELECT * FROM tickets WHERE id=?').get(id);
 
+const DEFAULT_CATS = [['❓', 'استفسار'], ['📢', 'شكوى'], ['🛠', 'دعم فني'], ['💰', 'تعويض']];
 function getCats(g) {
   let r = db.prepare('SELECT * FROM ticket_cats WHERE guild_id=? ORDER BY id').all(g);
   if (!r.length) {
     const ins = db.prepare('INSERT INTO ticket_cats(guild_id,emoji,label) VALUES(?,?,?)');
-    [['🛠', 'دعم فني'], ['📢', 'شكوى'], ['❓', 'استفسار'], ['🤝', 'شراكة']].forEach(x => ins.run(g, ...x));
+    DEFAULT_CATS.forEach(x => ins.run(g, ...x));
     r = db.prepare('SELECT * FROM ticket_cats WHERE guild_id=? ORDER BY id').all(g);
   }
   return r;
@@ -91,6 +92,12 @@ function setCmd(g, c, aliases, role) {
   db.prepare('INSERT OR IGNORE INTO command_config(guild_id,command) VALUES(?,?)').run(g, c);
   db.prepare('UPDATE command_config SET aliases=?, role_id=? WHERE guild_id=? AND command=?').run(aliases || '', role || null, g, c);
 }
+
+db.exec(`CREATE TABLE IF NOT EXISTS role_perms(guild_id TEXT, role_id TEXT, command TEXT, PRIMARY KEY(guild_id,role_id,command))`);
+const getRolePerms = g => db.prepare('SELECT * FROM role_perms WHERE guild_id=? ORDER BY role_id, command').all(g);
+const addRolePerm = (g, r, c) => db.prepare('INSERT OR IGNORE INTO role_perms(guild_id,role_id,command) VALUES(?,?,?)').run(g, r, c);
+const removeRolePerm = (g, r, c) => db.prepare('DELETE FROM role_perms WHERE guild_id=? AND role_id=? AND command=?').run(g, r, c);
+const clearRolePerms = (g, r) => db.prepare('DELETE FROM role_perms WHERE guild_id=? AND role_id=?').run(g, r);
 
 const getTransferRoles = g => db.prepare('SELECT role_id FROM transfer_roles WHERE guild_id=?').all(g).map(r => r.role_id);
 const getRewards = (g, kind) => (kind
@@ -107,6 +114,10 @@ db.exec(`CREATE TABLE IF NOT EXISTS blacklist(guild_id TEXT, user_id TEXT, reaso
 db.exec(`CREATE TABLE IF NOT EXISTS autoreplies(id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id TEXT, scope TEXT DEFAULT 'all', trigger TEXT, reply TEXT, mode TEXT DEFAULT 'contains')`);
 db.exec(`CREATE TABLE IF NOT EXISTS tempvoice(channel_id TEXT PRIMARY KEY, guild_id TEXT, owner_id TEXT, created_at INTEGER)`);
 db.exec(`CREATE TABLE IF NOT EXISTS saved_roles(guild_id TEXT, user_id TEXT, roles TEXT, saved_at INTEGER, PRIMARY KEY(guild_id,user_id))`);
+// تحديث لمرة واحدة: البادئة "-" وأزرار التذاكر الأربعة
+if (!db.prepare("SELECT 1 FROM cfg WHERE guild_id='' AND k='update2'").get()) {
+  db.exec("UPDATE settings SET prefix='-', panel_style='buttons'; DELETE FROM ticket_cats; INSERT INTO cfg(guild_id,k,v) VALUES('','update2','1')");
+}
 const getCfg = (g, k, d = null) => { const r = db.prepare('SELECT v FROM cfg WHERE guild_id=? AND k=?').get(g, k); return r ? r.v : d; };
 const setCfg = (g, k, v) => (v === null || v === undefined || v === '' ? db.prepare('DELETE FROM cfg WHERE guild_id=? AND k=?').run(g, k) : db.prepare('INSERT OR REPLACE INTO cfg(guild_id,k,v) VALUES(?,?,?)').run(g, k, String(v)));
 const cfgOn = (g, k, d = true) => { const v = getCfg(g, k); return v === null ? d : v === '1'; };
@@ -114,4 +125,4 @@ const getLineChannels = g => db.prepare('SELECT channel_id FROM line_channels WH
 const isLineChannel = (g, c) => !!db.prepare('SELECT 1 FROM line_channels WHERE guild_id=? AND channel_id=?').get(g, c);
 const getArchive = id => db.prepare('SELECT * FROM ticket_archive WHERE ticket_id=?').get(id);
 
-module.exports = { getCfg, setCfg, cfgOn, getLineChannels, isLineChannel, getArchive, getButtons, getButton, getTransferRoles, getRewards, getCats, allCmds, getCmd, setCmd, raw: db, SETTING_KEYS, getSettings, setSetting, getUser, getStaff, addPoints, addClaim, addClosed, getTicketByChannel, getTicket };
+module.exports = { getRolePerms, addRolePerm, removeRolePerm, clearRolePerms, getCfg, setCfg, cfgOn, getLineChannels, isLineChannel, getArchive, getButtons, getButton, getTransferRoles, getRewards, getCats, allCmds, getCmd, setCmd, raw: db, SETTING_KEYS, getSettings, setSetting, getUser, getStaff, addPoints, addClaim, addClosed, getTicketByChannel, getTicket };

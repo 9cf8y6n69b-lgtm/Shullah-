@@ -75,7 +75,7 @@ const catButtons = (g, maxRows) => {
 // panel_style: menu (قائمة منسدلة) | buttons (أزرار)
 const panelRows = g => {
   const custom = customRows(g, 'panel');
-  return db.getSettings(g).panel_style === 'buttons' ? [...catButtons(g, 5 - custom.length), ...custom] : [menu(g), ...custom];
+  return db.getSettings(g).panel_style !== 'menu' ? [...catButtons(g, 5 - custom.length), ...custom] : [menu(g), ...custom];
 };
 
 async function sendPanelTo(guild, channel) {

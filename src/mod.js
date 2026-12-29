@@ -1,6 +1,6 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const db = require('./db');
-const { COLORS } = require('./utils');
+const { COLORS, addNames } = require('./utils');
 
 const KINDS = {
   warn: ['⚠️ تم تحذير عضو', COLORS.gold],
@@ -24,8 +24,8 @@ async function log(guild, kind, target, mod, reason, proof, extra) {
   if (!ch?.isTextBased()) return;
   const [title, color] = KINDS[kind];
   const e = new EmbedBuilder().setColor(color).setTitle(title).setThumbnail(target.displayAvatarURL()).addFields(
-    { name: '👤 العضو', value: `**${target.username}**\nالايدي: \`${target.id}\`` },
-    { name: '🛡 الإداري', value: `**${mod.username}**\nالايدي: \`${mod.id}\`` },
+    { name: '👤 العضو', value: `<@${target.id}>\nالايدي: \`${target.id}\`` },
+    { name: '🛡 الإداري', value: `<@${mod.id}>\nالايدي: \`${mod.id}\`` },
     { name: '🕐 الوقت', value: `<t:${Math.floor(Date.now() / 1000)}:F>` },
     { name: '📝 السبب', value: String(reason || 'بدون سبب').slice(0, 1000) },
   ).setTimestamp();
@@ -41,6 +41,7 @@ async function log(guild, kind, target, mod, reason, proof, extra) {
       else e.addFields({ name: '📎 مرفق', value: name });
     } catch { if (proof.contentType?.startsWith('image/')) e.setImage(proof.url); }
   }
+  await addNames(guild.client, e);
   ch.send({ embeds: [e], files }).catch(() => {});
 }
 

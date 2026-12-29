@@ -3,15 +3,24 @@ const { Events, PermissionFlagsBits: P } = require('discord.js');
 const db = require('./db');
 const mod = require('./mod');
 
+// نحفظ رتب العضو أول بأول، عشان ترجع حتى لو طلع والبوت طافي
+function saveRoles(m, keepIfEmpty) {
+  try {
+    if (m.partial || m.user.bot || !db.cfgOn(m.guild.id, 'restore_roles') || mod.jailRow(m.guild.id, m.id)) return;
+    const ids = m.roles.cache.filter(r => r.id !== m.guild.id && !r.managed).map(r => r.id);
+    if (ids.length) db.raw.prepare('INSERT OR REPLACE INTO saved_roles(guild_id,user_id,roles,saved_at) VALUES(?,?,?,?)').run(m.guild.id, m.id, JSON.stringify(ids), Date.now());
+    else if (!keepIfEmpty) db.raw.prepare('DELETE FROM saved_roles WHERE guild_id=? AND user_id=?').run(m.guild.id, m.id);
+  } catch (e) { console.warn('save roles:', e.message); }
+}
+async function snapshot(guild) {
+  try { (await guild.members.fetch()).forEach(m => saveRoles(m, true)); }
+  catch (e) { console.warn('fetch members:', e.message); }
+}
+
 function register(client) {
-  // عضو طلع: نحفظ رتبه (إلا لو مسجون، رتبه محفوظة في جدول السجن)
-  client.on(Events.GuildMemberRemove, m => {
-    try {
-      if (!db.cfgOn(m.guild.id, 'restore_roles') || mod.jailRow(m.guild.id, m.id) || m.partial) return;
-      const ids = m.roles.cache.filter(r => r.id !== m.guild.id && !r.managed).map(r => r.id);
-      if (ids.length) db.raw.prepare('INSERT OR REPLACE INTO saved_roles(guild_id,user_id,roles,saved_at) VALUES(?,?,?,?)').run(m.guild.id, m.id, JSON.stringify(ids), Date.now());
-    } catch (e) { console.warn('save roles:', e.message); }
-  });
+  client.on(Events.GuildMemberRemove, m => saveRoles(m));
+  client.on(Events.GuildMemberUpdate, (o, n) => saveRoles(n));
+  client.on(Events.GuildCreate, snapshot);
 
   client.on(Events.GuildMemberAdd, async m => {
     try {
@@ -34,6 +43,8 @@ function register(client) {
         const r = g.roles.cache.get(id);
         return r && id !== jailRole && !r.managed && me && r.position < me.roles.highest.position && !r.permissions.has(P.Administrator); // رتب الأدمن ما تنرجع تلقائياً
       });
+      const auto = db.getSettings(g.id).welcome_role; // عشان ما تنمسح رتبة الترحيب
+      if (auto && g.roles.cache.has(auto) && !ok.includes(auto)) ok.push(auto);
       if (ok.length) await m.roles.add(ok, 'استرجاع الرتب السابقة');
     } catch (e) { console.warn('member add (mod):', e.message); }
   });
@@ -41,6 +52,7 @@ function register(client) {
 
 // انتهاء مدة السجن تلقائياً
 function startLoops(client) {
+  client.guilds.cache.forEach(snapshot);
   setInterval(async () => {
     try {
       const due = db.raw.prepare('SELECT * FROM jail WHERE until IS NOT NULL AND until<?').all(Date.now());

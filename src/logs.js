@@ -1,16 +1,17 @@
 // لوقات السيرفر: كل نوع له روم (يتحدد من الداشبورد). إذا ما حددت روم النوع، ما ينسجل.
 const { Events, EmbedBuilder, AuditLogEvent, ChannelType } = require('discord.js');
 const db = require('./db');
-const { COLORS, NOMENTION } = require('./utils');
+const { COLORS, NOMENTION, addNames } = require('./utils');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clip = (s, n = 1000) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const ts = ms => `<t:${Math.floor(ms / 1000)}:R>`;
 
-function send(guild, key, embed, files = []) {
+async function send(guild, key, embed, files = []) {
   const id = db.getSettings(guild.id)[key];
   const ch = id && guild.channels.cache.get(id);
-  if (!ch?.isTextBased()) return Promise.resolve(null);
+  if (!ch?.isTextBased()) return null;
+  await addNames(guild.client, embed);
   return ch.send({ embeds: [embed], files, allowedMentions: NOMENTION }).catch(() => null);
 }
 // لوق التذاكر: روم مخصص، وإذا ما حددته يرجع لـ «روم لوق التذاكر» القديم
@@ -72,7 +73,7 @@ function register(client) {
     const a = await who(ban.guild, add ? AuditLogEvent.MemberBanAdd : AuditLogEvent.MemberBanRemove, ban.user.id);
     if (a?.executor?.id === bot()) return; // أوامر البوت تنسجل في لوق الإشراف لحالها
     send(ban.guild, 'mod_log_channel', E(add ? COLORS.red : COLORS.green, add ? '🔨 تم حظر عضو (يدوياً)' : '✅ تم فك حظر عضو (يدوياً)').setThumbnail(ban.user.displayAvatarURL()).addFields(
-      { name: '👤 العضو', value: `**${ban.user.username}**\nالايدي: \`${ban.user.id}\`` }, { name: '🛡 الإداري', value: by(a) }, { name: '📝 السبب', value: ban.reason || a?.reason || '—' }));
+      { name: '👤 العضو', value: `<@${ban.user.id}>\nالايدي: \`${ban.user.id}\`` }, { name: '🛡 الإداري', value: by(a) }, { name: '📝 السبب', value: ban.reason || a?.reason || '—' }));
   };
   client.on(Events.GuildBanAdd, b => banLog(b, true));
   client.on(Events.GuildBanRemove, b => banLog(b, false));

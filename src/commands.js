@@ -370,6 +370,8 @@ const DEFAULT_LABEL = { admin: 'أدمن', senior: 'الإدارة العليا'
 // الرتبة المحددة للأمر تتفوق على الافتراضي. الأدمن دائماً مسموح.
 function canUse(member, name) {
   if (member.permissions.has(P.Administrator)) return true;
+  // صلاحيات الرتب (أمر !صلاحية) تضاف فوق الافتراضي
+  if (db.getRolePerms(member.guild.id).some(r => r.command === name && member.roles.cache.has(r.role_id))) return true;
   const cfg = db.getCmd(member.guild.id, name);
   if (cfg?.role_id) return member.roles.cache.has(cfg.role_id);
   const req = DEFAULT_REQ[name], s = db.getSettings(member.guild.id);
@@ -380,10 +382,11 @@ function canUse(member, name) {
   return member.permissions.has(req);
 }
 const parseAliases = str => [...new Set(String(str || '').split(/[,،\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
+const BUILTIN = { 'تحذير': 'warn', 'باند': 'ban', 'حظر': 'ban', 'طرد': 'kick', 'تايم': 'timeout', 'مسح': 'clear' };
 function resolveCommand(g, word) {
   if (H[word]) return word;
   for (const r of db.allCmds(g)) if (parseAliases(r.aliases).includes(word)) return r.command;
-  return null;
+  return BUILTIN[word] || null;
 }
 // أوامر السلاش + نسخ بأسماء الاختصارات
 function buildCommands(g) {

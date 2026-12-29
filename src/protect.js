@@ -1,7 +1,7 @@
 // حماية ومراقبة السيرفر تلقائياً: سبام، روابط، دعوات، منشن جماعي، كلمات ممنوعة، ضد الريد، ضد التخريب
 const { Events, EmbedBuilder, AuditLogEvent, PermissionFlagsBits: P } = require('discord.js');
 const db = require('./db');
-const { COLORS } = require('./utils');
+const { COLORS, addNames } = require('./utils');
 
 const KEYS = [['p_spam', 'منع السبام (5 رسائل خلال 5 ثواني)'], ['p_links', 'منع الروابط'], ['p_invites', 'منع روابط دعوات ديسكورد'], ['p_mentions', 'منع المنشن الجماعي (5 منشن فأكثر)'],
   ['p_words', 'فلتر الكلمات الممنوعة'], ['p_raid', 'ضد الريد (دخول جماعي سريع ← طرد الداخلين)'], ['p_nuke', 'ضد التخريب (حذف رومات/رتب أو حظر جماعي ← سحب رتب المخرب)']];
@@ -10,7 +10,7 @@ const list = (g, k) => String(db.getCfg(g, k, '') || '').split(/[\s,،\n]+/).map
 
 async function plog(guild, title, desc, color = COLORS.red) {
   const ch = guild.channels.cache.get(db.getCfg(guild.id, 'protect_log'));
-  if (ch?.isTextBased()) ch.send({ embeds: [new EmbedBuilder().setColor(color).setTitle(title).setDescription(desc.slice(0, 3500)).setTimestamp()], allowedMentions: { parse: [] } }).catch(() => {});
+  if (ch?.isTextBased()) ch.send({ embeds: [await addNames(guild.client, new EmbedBuilder().setColor(color).setTitle(title).setDescription(desc.slice(0, 3500)).setTimestamp())], allowedMentions: { parse: [] } }).catch(() => {});
 }
 const exempt = m => !m || m.permissions.has(P.Administrator) || m.permissions.has(P.ManageMessages) || m.permissions.has(P.ManageGuild)
   || list(m.guild.id, 'p_white').some(id => id === m.id || m.roles.cache.has(id));
